@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "FixTrack Smart Warranty & Repair Management API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "token", "value": "" },
+    { "key": "productId", "value": "1" },
+    { "key": "repairId", "value": "1" },
+    { "key": "receiptId", "value": "1" },
+    { "key": "reportId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (strong password + security question)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Darshan Ankalagi\",\n  \"email\": \"darshan@example.com\",\n  \"password\": \"Strong@123\",\n  \"securityQuestion\": \"BIRTH_CITY\",\n  \"securityAnswer\": \"Bengaluru\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"darshan@example.com\",\n  \"password\": \"Strong@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Security Question (Forgot Password)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/forgot-password/question",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"darshan@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify Security Answer (returns resetToken)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/forgot-password/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"darshan@example.com\",\n  \"securityAnswer\": \"Bengaluru\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password (requires resetToken)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"darshan@example.com\",\n  \"resetToken\": \"{{resetToken}}\",\n  \"newPassword\": \"NewStrong@456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Change Password (Authenticated)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"NewStrong@456\",\n  \"newPassword\": \"BrandNew@789\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Samsung TV\",\n  \"category\": \"ELECTRONICS\",\n  \"brand\": \"Samsung\",\n  \"model\": \"UA43\",\n  \"purchaseDate\": \"2026-11-01\",\n  \"purchasePrice\": 32000,\n  \"warrantyMonths\": 24,\n  \"reminderEnabled\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "List Products (with Stream filters & sort)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products?status=ACTIVE&category=ELECTRONICS&sort=price"
+          }
+        },
+        {
+          "name": "Get Product By Id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Update Product",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Samsung QLED TV\",\n  \"category\": \"ELECTRONICS\",\n  \"brand\": \"Samsung\",\n  \"model\": \"Q60\",\n  \"purchaseDate\": \"2026-11-01\",\n  \"purchasePrice\": 35000,\n  \"warrantyMonths\": 36,\n  \"reminderEnabled\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Product",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repairs",
+      "item": [
+        {
+          "name": "List Product Repairs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/{{productId}}/repairs"
+          }
+        },
+        {
+          "name": "Add Repair",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}/repairs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repairDate\": \"2026-11-20\",\n  \"description\": \"Display backlight issue\",\n  \"serviceCentre\": \"Samsung Care\",\n  \"cost\": 4500,\n  \"status\": \"REPORTED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Repair Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/repairs/{{repairId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Repair",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/repairs/{{repairId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Receipts",
+      "item": [
+        {
+          "name": "List Receipts",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/{{productId}}/receipts"
+          }
+        },
+        {
+          "name": "Upload Receipt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/{{productId}}/receipts",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download Receipt",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/receipts/{{receiptId}}/download"
+          }
+        },
+        {
+          "name": "Delete Receipt",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/receipts/{{receiptId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics, Reports & Reminders",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/dashboard"
+          }
+        },
+        {
+          "name": "Start Async Expense Report",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/reports/expenses"
+          }
+        },
+        {
+          "name": "Get Expense Report Result",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Run Parallel Warranty Reminders",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/reminders/run"
+          }
+        }
+      ]
+    }
+  ]
+}
