@@ -28,17 +28,17 @@ Browser (User)
 | Variable | Required | Recommended / Example Value | Notes |
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Yes | `prod` | Forces `STORAGE_MODE=s3` and `ddl-auto=validate` |
-| `DB_URL` | Yes | `jdbc:postgresql://<neon-host>/fixtrack?sslmode=require` | Must include `?sslmode=require` for Neon |
-| `DB_USERNAME` | Yes | *(from Neon Connect)* | Never commit to git |
-| `DB_PASSWORD` | Yes | *(from Neon Connect)* | Never commit to git |
+| `DB_URL` | Yes | `jdbc:postgresql://<neon-host>/neondb?sslmode=require` (or paste `postgresql://...` directly) | `NeonDatabaseUrlPostProcessor` supports both JDBC and Neon `postgresql://` URIs |
+| `DB_USERNAME` | Optional if in URI | *(from Neon Connect)* | Auto-parsed if included in `DB_URL` |
+| `DB_PASSWORD` | Optional if in URI | *(from Neon Connect)* | Auto-parsed if included in `DB_URL` |
 | `JWT_SECRET` | Yes | *(48-byte Base64 random string)* | Generate via `openssl rand -base64 48` |
 | `JWT_EXPIRATION_MS` | Yes | `86400000` | 24 hours |
 | `CORS_ORIGIN` | Yes | `https://your-app.vercel.app` | Comma-separated if multiple domains; no trailing `/` |
 | `STORAGE_MODE` | Yes | `s3` | Disables ephemeral local disk |
 | `STORAGE_PROVIDER_NAME` | Yes | `NEON_S3` | Or `CLOUDFLARE_R2` / `BACKBLAZE_B2` / `AWS_S3` |
 | `STORAGE_ENDPOINT` | Yes | `https://<branch>.storage.<region>.aws.neon.tech` | Neon Object Storage `AWS_ENDPOINT_URL_S3` |
-| `STORAGE_REGION` | Yes | `us-east-1` | Match your Neon bucket region (`AWS_REGION`) |
-| `STORAGE_BUCKET` | Yes | `fixtrack-private` | **Private** bucket name |
+| `STORAGE_REGION` | Yes | `ap-southeast-1` | Match your Neon bucket region (`AWS_REGION`) |
+| `STORAGE_BUCKET` | Yes | `uploads` | **Private** bucket name (`neon.ts`) |
 | `STORAGE_ACCESS_KEY` | Yes | `nak_...` | Neon `AWS_ACCESS_KEY_ID` |
 | `STORAGE_SECRET_KEY` | Yes | `nsk_...` | Neon `AWS_SECRET_ACCESS_KEY` |
 | `STORAGE_PATH_STYLE` | Yes | `true` | Required by Neon Object Storage |

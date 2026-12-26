@@ -46,7 +46,7 @@ services:
       - key: STORAGE_REGION
         sync: false
       - key: STORAGE_BUCKET
-        sync: false
+        value: uploads
       - key: STORAGE_ACCESS_KEY
         sync: false
       - key: STORAGE_SECRET_KEY
