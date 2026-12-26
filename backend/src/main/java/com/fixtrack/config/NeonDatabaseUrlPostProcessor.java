@@ -7,13 +7,15 @@ import org.springframework.core.env.MapPropertySource;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Normalizes Neon-style PostgreSQL connection strings (postgresql://user:pass@host/db?sslmode=require)
- * into Spring Boot JDBC properties (spring.datasource.url, username, password) when DB_URL/DATABASE_URL
- * is pasted directly from Neon, without modifying standard jdbc:postgresql:// configurations.
+ * Normalizes Neon PostgreSQL connection strings (whether pasted as postgresql://user:pass@...,
+ * postgres://user:pass@..., or jdbc:postgresql://user:pass@...) into clean Spring Boot JDBC
+ * properties (spring.datasource.*), and routes Flyway migrations to the direct non-pooler host
+ * when a Neon -pooler endpoint is provided.
  */
 public class NeonDatabaseUrlPostProcessor implements EnvironmentPostProcessor {
 
@@ -23,60 +25,120 @@ public class NeonDatabaseUrlPostProcessor implements EnvironmentPostProcessor {
         if (raw == null) {
             return;
         }
-        Map<String, Object> overrides = parsePostgresUri(raw);
+        String fallbackUser = env.getProperty("DB_USERNAME");
+        String fallbackPass = env.getProperty("DB_PASSWORD");
+        String explicitUnpooled = firstNonBlank(env.getProperty("FLYWAY_URL"), env.getProperty("DATABASE_URL_UNPOOLED"));
+
+        Map<String, Object> overrides = parsePostgresUri(raw, fallbackUser, fallbackPass, explicitUnpooled);
         if (!overrides.isEmpty()) {
             env.getPropertySources().addFirst(new MapPropertySource("neonDatabaseUrlOverrides", overrides));
         }
     }
 
     static Map<String, Object> parsePostgresUri(String rawUrl) {
+        return parsePostgresUri(rawUrl, null, null, null);
+    }
+
+    static Map<String, Object> parsePostgresUri(
+            String rawUrl, String fallbackUser, String fallbackPass, String explicitUnpooled) {
         String trimmed = rawUrl == null ? "" : rawUrl.trim();
-        if (!trimmed.startsWith("postgresql://") && !trimmed.startsWith("postgres://")) {
+        String withoutJdbc = trimmed.startsWith("jdbc:") ? trimmed.substring(5) : trimmed;
+        if (!withoutJdbc.startsWith("postgresql://") && !withoutJdbc.startsWith("postgres://")) {
             return Map.of();
         }
-        URI uri = URI.create(trimmed);
+
+        URI uri = URI.create(withoutJdbc);
         if (uri.getHost() == null || uri.getHost().isBlank()) {
             return Map.of();
         }
 
-        StringBuilder jdbc = new StringBuilder("jdbc:postgresql://").append(uri.getHost());
-        if (uri.getPort() > 0) {
-            jdbc.append(':').append(uri.getPort());
-        }
-        String path = uri.getRawPath();
-        jdbc.append((path == null || path.isBlank()) ? "/neondb" : path);
+        String cleanedQuery = cleanQuery(uri.getRawQuery(), uri.getHost());
+        String jdbcUrl = buildJdbcUrl(uri.getHost(), uri.getPort(), uri.getRawPath(), cleanedQuery);
 
-        String query = uri.getRawQuery();
+        // If user already passed standard jdbc:postgresql://host/db without user:pass@, channel_binding=, or -pooler,
+        // keep Spring's normal property resolution unless normalization is needed.
+        boolean hadJdbcPrefix = trimmed.startsWith("jdbc:");
+        boolean hasUserInfo = uri.getRawUserInfo() != null && !uri.getRawUserInfo().isBlank();
+        boolean isNeonPooler = uri.getHost().contains("-pooler.");
+        boolean changedUrl = !hadJdbcPrefix || !trimmed.equals(jdbcUrl);
+
+        if (!changedUrl && !hasUserInfo && !isNeonPooler && (explicitUnpooled == null || explicitUnpooled.isBlank())) {
+            return Map.of();
+        }
+
+        Map<String, Object> props = new HashMap<>();
+        props.put("spring.datasource.url", jdbcUrl);
+
+        String resolvedUser = fallbackUser;
+        String resolvedPass = fallbackPass;
+        if (hasUserInfo) {
+            String userInfo = uri.getRawUserInfo();
+            int sep = userInfo.indexOf(':');
+            if (sep > 0) {
+                resolvedUser = decode(userInfo.substring(0, sep));
+                resolvedPass = decode(userInfo.substring(sep + 1));
+            } else {
+                resolvedUser = decode(userInfo);
+            }
+            if (resolvedUser != null) {
+                props.put("spring.datasource.username", resolvedUser);
+            }
+            if (resolvedPass != null) {
+                props.put("spring.datasource.password", resolvedPass);
+            }
+        }
+
+        // Flyway should connect directly (without PgBouncer -pooler) for DDL & locking reliability on Neon
+        if (explicitUnpooled != null && !explicitUnpooled.isBlank()) {
+            Map<String, Object> unpooled = parsePostgresUri(explicitUnpooled, resolvedUser, resolvedPass, null);
+            String flywayJdbc = (String) unpooled.getOrDefault("spring.datasource.url", explicitUnpooled);
+            props.put("spring.flyway.url", flywayJdbc);
+            if (resolvedUser != null && !resolvedUser.isBlank()) {
+                props.put("spring.flyway.user", resolvedUser);
+            }
+            if (resolvedPass != null && !resolvedPass.isBlank()) {
+                props.put("spring.flyway.password", resolvedPass);
+            }
+        } else if (isNeonPooler) {
+            String directHost = uri.getHost().replace("-pooler.", ".");
+            String flywayJdbc = buildJdbcUrl(directHost, uri.getPort(), uri.getRawPath(), cleanedQuery);
+            props.put("spring.flyway.url", flywayJdbc);
+            if (resolvedUser != null && !resolvedUser.isBlank()) {
+                props.put("spring.flyway.user", resolvedUser);
+            }
+            if (resolvedPass != null && !resolvedPass.isBlank()) {
+                props.put("spring.flyway.password", resolvedPass);
+            }
+        }
+
+        return props;
+    }
+
+    private static String cleanQuery(String rawQuery, String host) {
         String cleaned = "";
-        if (query != null && !query.isBlank()) {
-            // Strip channel_binding parameter if present so pgjdbc connects consistently
-            cleaned = java.util.Arrays.stream(query.split("&"))
+        if (rawQuery != null && !rawQuery.isBlank()) {
+            cleaned = Arrays.stream(rawQuery.split("&"))
                     .filter(p -> !p.startsWith("channel_binding="))
                     .reduce((a, b) -> a + "&" + b)
                     .orElse("");
         }
-        boolean isLocalHost = "localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
+        boolean isLocalHost = "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host);
         if (!cleaned.contains("sslmode=") && !isLocalHost) {
             cleaned = cleaned.isBlank() ? "sslmode=require" : cleaned + "&sslmode=require";
         }
-        if (!cleaned.isBlank()) {
-            jdbc.append('?').append(cleaned);
-        }
+        return cleaned;
+    }
 
-        Map<String, Object> props = new HashMap<>();
-        props.put("spring.datasource.url", jdbc.toString());
-
-        String userInfo = uri.getRawUserInfo();
-        if (userInfo != null && !userInfo.isBlank()) {
-            int sep = userInfo.indexOf(':');
-            if (sep > 0) {
-                props.put("spring.datasource.username", decode(userInfo.substring(0, sep)));
-                props.put("spring.datasource.password", decode(userInfo.substring(sep + 1)));
-            } else {
-                props.put("spring.datasource.username", decode(userInfo));
-            }
+    private static String buildJdbcUrl(String host, int port, String rawPath, String cleanedQuery) {
+        StringBuilder jdbc = new StringBuilder("jdbc:postgresql://").append(host);
+        if (port > 0) {
+            jdbc.append(':').append(port);
         }
-        return props;
+        jdbc.append((rawPath == null || rawPath.isBlank()) ? "/neondb" : rawPath);
+        if (cleanedQuery != null && !cleanedQuery.isBlank()) {
+            jdbc.append('?').append(cleanedQuery);
+        }
+        return jdbc.toString();
     }
 
     private static String decode(String s) {

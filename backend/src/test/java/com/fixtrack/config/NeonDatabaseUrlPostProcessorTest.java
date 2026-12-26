@@ -14,14 +14,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class NeonDatabaseUrlPostProcessorTest {
 
     @Test
-    void convertsNeonPostgresUriIntoJdbcProperties() {
+    void convertsNeonPostgresUriIntoJdbcPropertiesAndDirectFlywayUrl() {
         Map<String, Object> parsed = NeonDatabaseUrlPostProcessor.parsePostgresUri(
-                "postgresql://neondb_owner:my%40secret@ep-winter-lab.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require");
+                "postgresql://neondb_owner:my%40secret@ep-winter-lab-pooler.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require");
 
-        assertEquals("jdbc:postgresql://ep-winter-lab.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
+        assertEquals("jdbc:postgresql://ep-winter-lab-pooler.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
                 parsed.get("spring.datasource.url"));
+        assertEquals("jdbc:postgresql://ep-winter-lab.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
+                parsed.get("spring.flyway.url"));
         assertEquals("neondb_owner", parsed.get("spring.datasource.username"));
         assertEquals("my@secret", parsed.get("spring.datasource.password"));
+        assertEquals("neondb_owner", parsed.get("spring.flyway.user"));
+        assertEquals("my@secret", parsed.get("spring.flyway.password"));
+    }
+
+    @Test
+    void handlesJdbcPrefixedNeonUriContainingUserInfo() {
+        Map<String, Object> parsed = NeonDatabaseUrlPostProcessor.parsePostgresUri(
+                "jdbc:postgresql://neondb_owner:secret123@ep-winter-lab-pooler.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require");
+
+        assertEquals("jdbc:postgresql://ep-winter-lab-pooler.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
+                parsed.get("spring.datasource.url"));
+        assertEquals("jdbc:postgresql://ep-winter-lab.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
+                parsed.get("spring.flyway.url"));
+        assertEquals("neondb_owner", parsed.get("spring.datasource.username"));
+        assertEquals("secret123", parsed.get("spring.datasource.password"));
     }
 
     @Test
@@ -36,7 +53,7 @@ class NeonDatabaseUrlPostProcessorTest {
     }
 
     @Test
-    void leavesJdbcUrlsUntouched() {
+    void leavesCleanJdbcUrlsUntouched() {
         Map<String, Object> parsed = NeonDatabaseUrlPostProcessor.parsePostgresUri(
                 "jdbc:postgresql://localhost:5433/fixtrack");
         assertTrue(parsed.isEmpty());
@@ -61,12 +78,14 @@ class NeonDatabaseUrlPostProcessorTest {
 
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().addLast(new MapPropertySource("test", Map.of(
-                "DB_URL", "postgresql://neondb_owner:pw123@ep-test.aws.neon.tech/neondb?sslmode=require"
+                "DB_URL", "jdbc:postgresql://neondb_owner:pw123@ep-test-pooler.aws.neon.tech/neondb?sslmode=require"
         )));
         new NeonDatabaseUrlPostProcessor().postProcessEnvironment(env, new SpringApplication());
 
-        assertEquals("jdbc:postgresql://ep-test.aws.neon.tech/neondb?sslmode=require",
+        assertEquals("jdbc:postgresql://ep-test-pooler.aws.neon.tech/neondb?sslmode=require",
                 env.getProperty("spring.datasource.url"));
+        assertEquals("jdbc:postgresql://ep-test.aws.neon.tech/neondb?sslmode=require",
+                env.getProperty("spring.flyway.url"));
         assertEquals("neondb_owner", env.getProperty("spring.datasource.username"));
         assertEquals("pw123", env.getProperty("spring.datasource.password"));
     }
