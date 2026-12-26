@@ -26,7 +26,7 @@ Consumers frequently buy electronics, home appliances, and gadgets, yet lose tra
 
 ## 4. Functional Requirements
 1. **Authentication & Security-Question Recovery:** Register (`POST /api/auth/register`) with unique email, strong password (`@ValidPassword`: 8+ chars, 1 uppercase, 1 lowercase, 1 number, 1 special char), and a `SecurityQuestion` + BCrypt-hashed security answer. Login (`POST /api/auth/login`) returns a 24-hour HS256 JWT. Forgot-password loads the registered email's security question (`POST /api/auth/forgot-password/question`), requires verifying the security answer (`POST /api/auth/forgot-password/verify`) to issue a one-time `resetToken`, and only then allows resetting the password (`POST /api/auth/reset-password`). Logged-in users can also change passwords via `POST /api/auth/change-password` by verifying their current password.
-2. **Product & Warranty Management:** Create, list (filtered by `status` and `category`, sorted by `newest`, `purchaseDate`, `price`, or `repairCost`), view, update, and delete products. Every lookup checks both `id` and authenticated owner `email`.
+2. **Product, Warranty & AI Receipt Auto-Fill:** Create, list (filtered by `status` and `category`, sorted by `newest`, `purchaseDate`, `price`, or `repairCost`), view, update, and delete products. When adding a product, users can upload a PDF/PNG/JPG receipt (`POST /api/products/extract-receipt`) to auto-extract product name, category, brand, model, purchase date, price, and warranty duration (using Gemini AI when `GEMINI_API_KEY` is set, or offline Apache PDFBox + Windows OCR + `ReceiptTextParser` fallback); any unreadable fields are highlighted for manual entry. Every lookup checks both `id` and authenticated owner `email`.
 3. **Repair Tracking:** Add repairs (date cannot be before purchase date or in the future; cost ≥ 0), update repair status (`REPORTED`, `IN_PROGRESS`, `COMPLETED`), and delete repairs.
 4. **Receipt Storage:** Upload PDF/PNG/JPG receipts up to 10 MB, view/download inline with `Authorization: Bearer <JWT>`, and delete receipts (plus automatic file cleanup when a product is deleted).
 5. **Analytics, Reports & Reminders:** Dashboard summary counts, total purchase/repair spend, category breakdown, unique brands, recent activity log, async `StringBuilder` expense report generation (`GET /api/reports/expenses`, `GET /api/reports/{id}`), and parallel reminder processing (`POST /api/reminders/run`).
@@ -153,6 +153,7 @@ erDiagram
 | `POST` | `/api/auth/reset-password` | Update strong password using verified `resetToken` | `200`, `400` |
 | `POST` | `/api/auth/change-password` | Change password for authenticated user (`currentPassword` + `newPassword`) | `200`, `400`, `401` |
 | `GET` | `/api/products` | List products (`?status=&category=&sort=`) | `200`, `401` |
+| `POST` | `/api/products/extract-receipt` | Extract product metadata from PDF/PNG/JPG receipt (AI / local PDF & OCR fallback) | `200`, `400`, `401`, `413` |
 | `POST` | `/api/products` | Create product and 1:1 warranty | `201`, `400`, `401` |
 | `GET` | `/api/products/{id}` | Get owned product summary | `200`, `401`, `404` |
 | `PUT` | `/api/products/{id}` | Update product and recalculate warranty | `200`, `400`, `401`, `404` |

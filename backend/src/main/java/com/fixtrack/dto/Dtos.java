@@ -146,4 +146,55 @@ public final class Dtos {
             LocalDateTime generatedAt) {}
 
     public record ReminderRunResponse(int processedCount, List<String> messages) {}
+
+    public record ExtractedProductResponse(
+            String name,
+            ProductCategory category,
+            String brand,
+            String model,
+            LocalDate purchaseDate,
+            BigDecimal purchasePrice,
+            Integer warrantyMonths,
+            String extractionMethod,
+            List<String> missingFields,
+            String summary) {}
+
+    public record UserStorageUsageResponse(
+            long documentCount,
+            long maxDocumentsPerUser,
+            long usedBytes,
+            long maxBytesPerUser,
+            long maxFileBytes) {}
+
+    public record AdminUserStorageUsage(
+            Long userId,
+            String name,
+            String email,
+            long documentCount,
+            long usedBytes) {}
+
+    public record AdminStorageUsageResponse(
+            long totalUsers,
+            long maxUsers,
+            long totalProducts,
+            long totalDocuments,
+            long totalStorageBytes,
+            long maxTotalStorageBytes,
+            long remainingStorageBytes,
+            double utilizationPercent,
+            long maxDocsPerUser,
+            long maxFileBytes,
+            String storageProvider,
+            String bucketName,
+            boolean persistentCloudStorage,
+            List<AdminUserStorageUsage> users) {}
+
+    public record HealthStatusResponse(
+            String status,
+            String database,
+            String storageProvider,
+            String storageBucket,
+            boolean persistentCloudStorage,
+            boolean tesseractAvailable,
+            boolean geminiAiConfigured) {}
 }

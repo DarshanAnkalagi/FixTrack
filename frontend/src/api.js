@@ -1,4 +1,5 @@
-const BASE = '/api';
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const BASE = `${API_ORIGIN}/api`;
 
 export const PRODUCT_CATEGORIES = [
   { value: 'ELECTRONICS', label: 'Electronics' },
@@ -88,6 +89,11 @@ export const api = {
     return request(`/products${qs ? `?${qs}` : ''}`);
   },
   product: (id) => request(`/products/${id}`),
+  extractReceipt: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request('/products/extract-receipt', { method: 'POST', form });
+  },
   createProduct: (b) => request('/products', { method: 'POST', body: b }),
   updateProduct: (id, b) => request(`/products/${id}`, { method: 'PUT', body: b }),
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
@@ -98,6 +104,7 @@ export const api = {
   deleteRepair: (id) => request(`/repairs/${id}`, { method: 'DELETE' }),
 
   receipts: (pid) => request(`/products/${pid}/receipts`),
+  storageUsage: () => request('/receipts/usage'),
   uploadReceipt: (pid, file) => {
     const form = new FormData();
     form.append('file', file);

@@ -120,4 +120,18 @@ class AuthServiceTest {
                 new ChangePasswordRequest("Current@123", "BrandNew@999"));
         assertTrue(encoder.matches("BrandNew@999", user.getPasswordHash()));
     }
+
+    @Test
+    void blocksRegistrationWhenMaxUsersReached() {
+        AuthServiceImpl capped = new AuthServiceImpl(
+                userRepository, resetTokenRepository, encoder, jwtService, new ActivityLog(), 10, 100L);
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
+        when(userRepository.count()).thenReturn(100L);
+
+        FixTrackException ex = assertThrows(FixTrackException.class, () -> capped.register(
+                new RegisterRequest("New User", "new@example.com", "Strong@123",
+                        SecurityQuestion.BIRTH_CITY, "Mysuru")));
+        assertEquals(403, ex.getStatus().value());
+        verify(userRepository, never()).save(any());
+    }
 }

@@ -1,0 +1,109 @@
+name: FixTrack Automated Backup & Verification
+
+on:
+  schedule:
+    # Daily backup at 02:30 UTC (08:00 IST)
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL 16 client, AWS CLI, and rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16 rclone
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp
+          sudo /tmp/aws/install
+
+      - name: Create & verify PostgreSQL backup from Neon
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          DATE_TAG=$(date -u +%Y-%m-%d)
+          mkdir -p /tmp/fixtrack-backup
+          DUMP_FILE="/tmp/fixtrack-backup/fixtrack-${DATE_TAG}.dump"
+          pg_dump "$NEON_DATABASE_URL" --format=custom --no-owner --no-acl -f "$DUMP_FILE"
+          test -s "$DUMP_FILE"
+          pg_restore --list "$DUMP_FILE" > /tmp/fixtrack-backup/restore-toc.txt
+          for tbl in users products warranties repairs receipts; do
+            grep -q "TABLE DATA .* ${tbl}" /tmp/fixtrack-backup/restore-toc.txt || {
+              echo "Verification failed: missing table ${tbl} in dump"
+              exit 1
+            }
+          done
+          sha256sum "$DUMP_FILE" > "${DUMP_FILE}.sha256"
+          echo "Verified PostgreSQL dump (${DATE_TAG}):"
+          ls -lh /tmp/fixtrack-backup/
+
+      - name: Upload DB dump & mirror cloud documents to independent off-site bucket
+        env:
+          PRIMARY_S3_ENDPOINT: ${{ secrets.PRIMARY_S3_ENDPOINT }}
+          PRIMARY_S3_REGION: ${{ secrets.PRIMARY_S3_REGION }}
+          PRIMARY_S3_BUCKET: ${{ secrets.PRIMARY_S3_BUCKET }}
+          PRIMARY_S3_ACCESS_KEY: ${{ secrets.PRIMARY_S3_ACCESS_KEY }}
+          PRIMARY_S3_SECRET_KEY: ${{ secrets.PRIMARY_S3_SECRET_KEY }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          DATE_TAG=$(date -u +%Y-%m-%d)
+          DAY_OF_WEEK=$(date -u +%u)
+          DAY_OF_MONTH=$(date -u +%d)
+
+          # Configure AWS CLI for off-site backup bucket (e.g., Cloudflare R2 / Backblaze B2)
+          export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY"
+          export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_KEY"
+          export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
+
+          aws s3 cp "/tmp/fixtrack-backup/fixtrack-${DATE_TAG}.dump" \
+            "s3://${BACKUP_S3_BUCKET}/db-daily/fixtrack-${DATE_TAG}.dump" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT"
+          aws s3 cp "/tmp/fixtrack-backup/fixtrack-${DATE_TAG}.dump.sha256" \
+            "s3://${BACKUP_S3_BUCKET}/db-daily/fixtrack-${DATE_TAG}.dump.sha256" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT"
+
+          # Weekly Sunday snapshot
+          if [ "$DAY_OF_WEEK" = "7" ]; then
+            aws s3 cp "/tmp/fixtrack-backup/fixtrack-${DATE_TAG}.dump" \
+              "s3://${BACKUP_S3_BUCKET}/db-weekly/fixtrack-${DATE_TAG}.dump" \
+              --endpoint-url "$BACKUP_S3_ENDPOINT"
+          fi
+
+          # Monthly 1st-of-month snapshot (retained 5-10 years via bucket lifecycle / immutability)
+          if [ "$DAY_OF_MONTH" = "01" ]; then
+            aws s3 cp "/tmp/fixtrack-backup/fixtrack-${DATE_TAG}.dump" \
+              "s3://${BACKUP_S3_BUCKET}/db-monthly/fixtrack-${DATE_TAG}.dump" \
+              --endpoint-url "$BACKUP_S3_ENDPOINT"
+          fi
+
+          # Mirror private receipt objects without deleting archive copies prematurely
+          export RCLONE_CONFIG_PRIMARY_TYPE=s3
+          export RCLONE_CONFIG_PRIMARY_PROVIDER=Other
+          export RCLONE_CONFIG_PRIMARY_ACCESS_KEY_ID="$PRIMARY_S3_ACCESS_KEY"
+          export RCLONE_CONFIG_PRIMARY_SECRET_ACCESS_KEY="$PRIMARY_S3_SECRET_KEY"
+          export RCLONE_CONFIG_PRIMARY_ENDPOINT="$PRIMARY_S3_ENDPOINT"
+          export RCLONE_CONFIG_PRIMARY_REGION="${PRIMARY_S3_REGION:-us-east-1}"
+          export RCLONE_CONFIG_PRIMARY_FORCE_PATH_STYLE=true
+
+          export RCLONE_CONFIG_ARCHIVE_TYPE=s3
+          export RCLONE_CONFIG_ARCHIVE_PROVIDER=Other
+          export RCLONE_CONFIG_ARCHIVE_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY"
+          export RCLONE_CONFIG_ARCHIVE_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_KEY"
+          export RCLONE_CONFIG_ARCHIVE_ENDPOINT="$BACKUP_S3_ENDPOINT"
+          export RCLONE_CONFIG_ARCHIVE_REGION="${BACKUP_S3_REGION:-auto}"
+
+          rclone copy "primary:${PRIMARY_S3_BUCKET}" "archive:${BACKUP_S3_BUCKET}/receipts-mirror" --checksum --transfers=4
+
+      - name: Clean temporary workspace backup files
+        if: always()
+        run: rm -rf /tmp/fixtrack-backup

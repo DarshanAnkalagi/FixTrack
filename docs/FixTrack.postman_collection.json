@@ -96,6 +96,20 @@
       "name": "Products",
       "item": [
         {
+          "name": "Extract Product From Receipt (AI / PDF / OCR)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/products/extract-receipt",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
           "name": "Create Product",
           "request": {
             "method": "POST",

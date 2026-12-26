@@ -67,6 +67,9 @@ input, select { padding:.5rem .6rem; border:1px solid var(--border); border-radi
 .link-btn { background:transparent; border:0; color:var(--brand); cursor:pointer; padding:0; font:inherit; }
 .link-btn:hover { text-decoration:underline; }
 .locked-email { background:#fafbfe; border:1px solid var(--border); border-radius:8px; padding:.55rem .75rem; font-size:.9rem; color:var(--muted); }
+.scan-box { background:#f7f9ff; border:1px dashed #a8befa; border-radius:10px; padding:.85rem; display:flex; flex-direction:column; gap:.55rem; }
+.scan-badge { background:#e5ecff; color:var(--brand); font-size:.8rem; font-weight:600; padding:.2rem .55rem; border-radius:99px; }
+.input-missing { border-color:var(--amber); background:#fffdf7; }
 
 @media (max-width: 860px) {
   .auth-shell { grid-template-columns:1fr; }

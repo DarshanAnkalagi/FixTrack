@@ -18,6 +18,7 @@ import com.fixtrack.repository.OtpTokenRepository;
 import com.fixtrack.repository.UserRepository;
 import com.fixtrack.service.AuthService;
 import com.fixtrack.util.ActivityLog;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,19 +37,32 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwt;
     private final ActivityLog activityLog;
     private final int resetExpiryMinutes;
+    private final long maxUsers;
 
     public AuthServiceImpl(UserRepository users,
                            OtpTokenRepository resetTokens,
                            PasswordEncoder encoder,
                            JwtService jwt,
                            ActivityLog activityLog,
-                           @Value("${app.reset.expiration-minutes:10}") int resetExpiryMinutes) {
+                           int resetExpiryMinutes) {
+        this(users, resetTokens, encoder, jwt, activityLog, resetExpiryMinutes, 100L);
+    }
+
+    @Autowired
+    public AuthServiceImpl(UserRepository users,
+                           OtpTokenRepository resetTokens,
+                           PasswordEncoder encoder,
+                           JwtService jwt,
+                           ActivityLog activityLog,
+                           @Value("${app.reset.expiration-minutes:10}") int resetExpiryMinutes,
+                           @Value("${app.limits.max-users:100}") long maxUsers) {
         this.users = users;
         this.resetTokens = resetTokens;
         this.encoder = encoder;
         this.jwt = jwt;
         this.activityLog = activityLog;
         this.resetExpiryMinutes = resetExpiryMinutes;
+        this.maxUsers = maxUsers;
     }
 
     @Override
@@ -57,6 +71,10 @@ public class AuthServiceImpl implements AuthService {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmail(email)) {
             throw new FixTrackException(HttpStatus.CONFLICT, "Email already registered");
+        }
+        if (maxUsers > 0 && users.count() >= maxUsers) {
+            throw new FixTrackException(HttpStatus.FORBIDDEN,
+                    "Registration limit reached (" + maxUsers + " users). Please contact the administrator.");
         }
         String normalizedAnswer = normalizeAnswer(request.securityAnswer());
         User user = new User(

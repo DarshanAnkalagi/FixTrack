@@ -1,6 +1,9 @@
 package com.fixtrack.exception;
 
 import com.fixtrack.dto.ApiResponse;
+import com.fixtrack.util.ReceiptFileValidator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +20,17 @@ import java.util.stream.Collectors;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private final long maxFileBytes;
+
+    public GlobalExceptionHandler() {
+        this(2L * 1024L * 1024L);
+    }
+
+    @Autowired
+    public GlobalExceptionHandler(@Value("${app.limits.max-file-bytes:2097152}") long maxFileBytes) {
+        this.maxFileBytes = maxFileBytes;
+    }
 
     @ExceptionHandler(FixTrackException.class)
     public ResponseEntity<ApiResponse<Void>> handleFixTrack(FixTrackException e) {
@@ -54,7 +68,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleTooBig(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
-                .body(ApiResponse.error("File too large (max 10 MB)"));
+                .body(ApiResponse.error("File too large (max " + ReceiptFileValidator.formatLimitMb(maxFileBytes) + ")"));
     }
 
     @ExceptionHandler(Exception.class)

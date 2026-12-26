@@ -23,8 +23,11 @@ export default function Products() {
 
   useEffect(() => { load(); }, [load]);
 
-  async function create(body) {
-    await api.createProduct(body);
+  async function create(body, receiptFile) {
+    const created = await api.createProduct(body);
+    if (receiptFile) {
+      await api.uploadReceipt(created.id, receiptFile);
+    }
     setAdding(false);
     load();
   }

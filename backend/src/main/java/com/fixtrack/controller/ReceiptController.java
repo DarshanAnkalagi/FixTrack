@@ -2,6 +2,7 @@ package com.fixtrack.controller;
 
 import com.fixtrack.dto.ApiResponse;
 import com.fixtrack.dto.Dtos.ReceiptResponse;
+import com.fixtrack.dto.Dtos.UserStorageUsageResponse;
 import com.fixtrack.service.ReceiptService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -30,6 +31,11 @@ public class ReceiptController {
 
     public ReceiptController(ReceiptService receiptService) {
         this.receiptService = receiptService;
+    }
+
+    @GetMapping("/receipts/usage")
+    public ApiResponse<UserStorageUsageResponse> usage(Authentication auth) {
+        return ApiResponse.ok(receiptService.getUserStorageUsage(auth.getName()));
     }
 
     @GetMapping("/products/{pid}/receipts")

@@ -25,6 +25,15 @@ public class Receipt extends BaseEntity {
     @Column(name = "stored_name", nullable = false)
     private String storedName;
 
+    @Column(name = "storage_key", length = 512)
+    private String storageKey;
+
+    @Column(name = "storage_provider", length = 32)
+    private String storageProvider;
+
+    @Column(name = "bucket_name", length = 128)
+    private String bucketName;
+
     @Column(name = "content_type")
     private String contentType;
 
@@ -39,10 +48,18 @@ public class Receipt extends BaseEntity {
     }
 
     public Receipt(Product product, String originalName, String storedName, String contentType, Long size) {
+        this(product, originalName, storedName, storedName, "LOCAL", null, contentType, size);
+    }
+
+    public Receipt(Product product, String originalName, String storedName, String storageKey,
+                   String storageProvider, String bucketName, String contentType, Long size) {
         super();
         setProduct(product);
         setOriginalName(originalName);
         setStoredName(storedName);
+        setStorageKey(storageKey);
+        setStorageProvider(storageProvider);
+        setBucketName(bucketName);
         setContentType(contentType);
         setSize(size);
         this.uploadedAt = LocalDateTime.now();
@@ -70,6 +87,30 @@ public class Receipt extends BaseEntity {
 
     public void setStoredName(String storedName) {
         this.storedName = storedName;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    public void setStorageKey(String storageKey) {
+        this.storageKey = storageKey;
+    }
+
+    public String getStorageProvider() {
+        return storageProvider;
+    }
+
+    public void setStorageProvider(String storageProvider) {
+        this.storageProvider = storageProvider;
+    }
+
+    public String getBucketName() {
+        return bucketName;
+    }
+
+    public void setBucketName(String bucketName) {
+        this.bucketName = bucketName;
     }
 
     public String getContentType() {

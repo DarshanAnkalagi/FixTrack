@@ -12,14 +12,17 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(null);
   const [repairs, setRepairs] = useState([]);
   const [receipts, setReceipts] = useState([]);
+  const [usage, setUsage] = useState(null);
   const [editing, setEditing] = useState(false);
   const [repair, setRepair] = useState(emptyRepair);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const [p, r, rc] = await Promise.all([api.product(id), api.repairs(id), api.receipts(id)]);
-      setProduct(p); setRepairs(r); setReceipts(rc);
+      const [p, r, rc, u] = await Promise.all([
+        api.product(id), api.repairs(id), api.receipts(id), api.storageUsage()
+      ]);
+      setProduct(p); setRepairs(r); setReceipts(rc); setUsage(u);
     } catch (e) { setError(e.message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -89,7 +92,12 @@ export default function ProductDetail() {
       <h3>Receipts</h3>
       <div className="card">
         <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={upload} />
-        <p className="muted small">PDF, PNG or JPG, up to 10 MB.</p>
+        <p className="muted small">
+          PDF, PNG or JPG, up to {usage ? Math.round(usage.maxFileBytes / (1024 * 1024)) : 2} MB.
+          {usage && (
+            <> Account usage: <strong>{usage.documentCount} / {usage.maxDocumentsPerUser}</strong> receipts ({(usage.usedBytes / (1024 * 1024)).toFixed(2)} MB / {Math.round(usage.maxBytesPerUser / (1024 * 1024))} MB).</>
+          )}
+        </p>
         {receipts.length === 0 ? <p className="muted">No receipts uploaded.</p> : (
           <ul className="list">
             {receipts.map((r) => (
