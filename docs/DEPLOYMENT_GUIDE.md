@@ -62,15 +62,13 @@ Browser (User)
 
 ## 3. Step-by-Step Deployment
 
-### Step 1: Set Up Neon PostgreSQL & Private Neon Object Storage
-1. Sign in to [Neon Console](https://console.neon.tech/) and create a project (e.g., `fixtrack`, database name `fixtrack`).
-2. Copy the **Connection details** (`host`, `database`, `role`, `password`) for `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`.
-   - Note: `DB_URL` uses JDBC format: `jdbc:postgresql://<host>/<database>?sslmode=require`.
-3. In the same Neon project → select your `main` (production) branch → open **Object storage** → **Create bucket**:
-   - Name: `fixtrack-private`
-   - Access level: **Private** (never Public Read!)
-4. Click **Connect → Storage** (or generate scoped S3 credentials) to obtain `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
-   - *Alternative if Neon Object Storage is unavailable in your region:* Create a private bucket on **Cloudflare R2** or **Backblaze B2** and paste its S3 endpoint, region, bucket, and keys into `STORAGE_*` (no code changes needed).
+### Step 1: Verify Neon PostgreSQL (`neondb`) & Private Neon Object Storage (`uploads`)
+1. Open [Neon Console](https://console.neon.tech/) and select your `FixTrack` project (`ancient-morning-40941499`, branch `production`, database `neondb`).
+2. Copy the connection string (`DATABASE_URL` or `DATABASE_URL_UNPOOLED` from `.env.local` / Neon **Connect**).
+   - You can paste Neon's `postgresql://user:pass@<neon-host>/neondb?sslmode=require` URI directly into Render's `DB_URL`, **or** use `jdbc:postgresql://<neon-host>/neondb?sslmode=require` with separate `DB_USERNAME` and `DB_PASSWORD`.
+3. In the same Neon project → `production` branch → **Object storage**, ensure your **`uploads`** bucket exists with access level **Private** (never Public Read!).
+4. Copy `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` (from `.env.local` or Neon **Connect → Storage**) into Render's `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY`, and `STORAGE_SECRET_KEY` (with `STORAGE_BUCKET=uploads`).
+   - *Alternative if you ever add another S3 provider:* Create a private bucket on **Cloudflare R2** or **Backblaze B2** and update `STORAGE_*` (no code changes needed).
 
 ### Step 2: Push Clean Code to GitHub
 Before deploying, ensure no `.env`, `uploads/`, or secrets are staged (`git status`), then commit and push to `https://github.com/DarshanAnkalagi/FixTrack.git`.

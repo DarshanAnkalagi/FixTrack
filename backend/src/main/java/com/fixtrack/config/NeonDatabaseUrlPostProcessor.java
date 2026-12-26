@@ -47,15 +47,20 @@ public class NeonDatabaseUrlPostProcessor implements EnvironmentPostProcessor {
         jdbc.append((path == null || path.isBlank()) ? "/neondb" : path);
 
         String query = uri.getRawQuery();
+        String cleaned = "";
         if (query != null && !query.isBlank()) {
             // Strip channel_binding parameter if present so pgjdbc connects consistently
-            String cleaned = java.util.Arrays.stream(query.split("&"))
+            cleaned = java.util.Arrays.stream(query.split("&"))
                     .filter(p -> !p.startsWith("channel_binding="))
                     .reduce((a, b) -> a + "&" + b)
                     .orElse("");
-            if (!cleaned.isBlank()) {
-                jdbc.append('?').append(cleaned);
-            }
+        }
+        boolean isLocalHost = "localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
+        if (!cleaned.contains("sslmode=") && !isLocalHost) {
+            cleaned = cleaned.isBlank() ? "sslmode=require" : cleaned + "&sslmode=require";
+        }
+        if (!cleaned.isBlank()) {
+            jdbc.append('?').append(cleaned);
         }
 
         Map<String, Object> props = new HashMap<>();
